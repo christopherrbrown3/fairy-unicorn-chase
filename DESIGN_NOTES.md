@@ -1,5 +1,44 @@
 # Creative decisions
 
+## Storybook graphics refresh
+
+The clearest view during play is from behind Mia. The shape of her new
+swallowtail wings, the bows in her hair and Glender’s tail, and the layered
+golden curls are visible from that angle. The wider title and catch views
+show the sculpted faces. Each of the 22 friends combines a distinct mane
+palette with one of six headpieces. The finale uses three rows and leaves
+a gap in the front row for Mia and Glender.
+
+Glender and the unicorns have a more natural profile, with articulated
+hooves, tapered muzzles, shaped ears and separate motion at the base and tip
+of the tail. A shorter cut or a fuller plume changes each friend’s outline.
+Mia’s irises, eyelids and freckles follow the sculpted curves of her face.
+
+Water leaves Mia’s raised hand and separates into a central jet, two narrow
+streams and a fan of drops. Each impact lifts a scalloped splash and sends
+rings along the ground. Gentle motion keeps a single jet and ripple.
+
+The two sides of each course have independent, repeatable layouts. Flower
+beds leave openings around the cottages and windmills. Wildlife, floating
+balloons, castle towers and rock formations provide landmarks at different
+distances. The path takes its finish from the setting, including pavers at
+the castle, planks in the water park and star inlays in Starlight Valley.
+Ten swinging cabins follow a Ferris wheel in Candy Carnival. A turtle glides
+through the kelp in Coral Lagoon. An alpine lodge, gingerbread shop, glass
+conservatory and crooked clock tower distinguish the village skylines.
+Gentle motion holds the scenery still.
+
+A small star above the distant unicorn echoes the chase meter. It fades
+away between 32 and 14 metres as the camera rises for the catch. The
+chase speeds, save format, unlocks and trigger sizes stay the same.
+Obstacles beyond the finish line no longer wrap into the opening view
+without a working trigger.
+
+[Rainbow Meadow](docs/screenshots/storybook-meadow.jpg) ·
+[Enchanted Forest](docs/screenshots/storybook-snail.jpg) ·
+[Starlight Valley](docs/screenshots/storybook-lamps.jpg) ·
+[Character art](docs/CHARACTER_ART.md) · [Scenery](art/scenery/README.md)
+
 ## Zebra Savannah extension — October 24–25
 
 World 22 / internal ID 21 appends Zebra Savannah and Aster, the protected white

@@ -4,7 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "art:characters": "node tools/build-characters.mjs",
+    "art:characters": "node tools/build-art.mjs characters",
+    "art:landmarks": "node tools/build-art.mjs landmarks",
+    "art:storybook": "node tools/build-art.mjs storybook",
     "dev": "vite --host 127.0.0.1",
     "build": "vite build",
     "preview": "vite preview --host 127.0.0.1",

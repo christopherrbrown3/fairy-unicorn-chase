@@ -29,7 +29,9 @@ export class Glow {
         void main() {
           float r = length(glowUv);
           float halo = pow(max(1.0 - r, 0.0), 2.6) + pow(max(1.0 - r * 2.4, 0.0), 2.0) * 0.3;
-          gl_FragColor = vec4(glowColor * halo, 1.0);
+          // The output is added to an already encoded scene. Encoding the
+          // falloff itself used to burn out the centre of daylight pickups.
+          gl_FragColor = vec4(glowColor, halo);
           #include <colorspace_fragment>
         }`,
     });

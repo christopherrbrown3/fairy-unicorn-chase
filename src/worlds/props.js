@@ -2,7 +2,6 @@ import * as THREE from "three";
 import {
   cone,
   cylinder,
-  box,
   group,
   star,
   mesh,
@@ -187,84 +186,17 @@ export function crystal(parent, color = "#9cabea", scale = 1) {
   g.scale.setScalar(scale);
   return g;
 }
-function archedWindow(parent, x, y, z, scale = 1) {
-  const geo = geometry("arched-window", () => {
-    const s = new THREE.Shape();
-    s.moveTo(-0.22, 0);
-    s.lineTo(0.22, 0);
-    s.lineTo(0.22, 0.52);
-    s.absarc(0, 0.52, 0.22, 0, Math.PI, false);
-    s.closePath();
-    return new THREE.ShapeGeometry(s, 12);
-  });
-  mesh(parent, geo, "#759dbd", [x, y, z], [scale, scale, 1]);
-  box(
-    parent,
-    "#ffdfb0",
-    [x, y + 0.3 * scale, z + 0.015],
-    [0.035 * scale, 0.58 * scale, 0.025],
-  );
-  box(
-    parent,
-    "#fff0d8",
-    [x, y - 0.025 * scale, z + 0.02],
-    [0.56 * scale, 0.09 * scale, 0.12],
-  );
-}
-export function castle(parent, color = "#bea9d5", scale = 1, palace = false) {
-  const g = group(parent);
-  box(g, palace ? "#fff0de" : "#eddee1", [0, 2, 0], [5, 4, 2.8]);
-  for (const x of [-2.7, 2.7]) {
-    cylinder(g, "#f0e3e7", [x, 2.4, 0], [0.8, 4.8, 0.8]);
-    cone(g, palace ? "#edc67b" : color, [x, 5.7, 0], [1, 2, 1]);
-    cylinder(g, "#e7c06f", [x, 7.05, 0], [0.04, 1, 0.04]);
-    const flag = box(g, "#e78fae", [x + 0.35, 7.4, 0], [0.65, 0.38, 0.04]);
-    flag.rotation.z = -0.12;
-    for (const y of [1.1, 2.8]) archedWindow(g, x, y, 0.805);
-    for (const y of [0.3, 4.55])
-      cylinder(g, "#e1c9d2", [x, y, 0], [0.86, 0.16, 0.86]);
-  }
-  box(g, "#c8a9b7", [0, 0.3, 1.7], [2.1, 0.25, 1.1]);
-  box(g, "#ddc3ce", [0, 0.1, 2.1], [2.6, 0.18, 1.1]);
-  box(g, "#708ca8", [0, 1, 1.42], [1.35, 2, 0.04]);
-  orb(g, "#708ca8", [0, 2, 1.43], [0.675, 0.675, 0.05]);
-  mesh(
-    g,
-    geometry(
-      "castle-door-arch",
-      () => new THREE.TorusGeometry(0.76, 0.09, 6, 20, Math.PI),
-    ),
-    "#fff0d4",
-    [0, 2, 1.49],
-  );
-  for (const x of [-0.76, 0.76])
-    box(g, "#fff0d4", [x, 1.0, 1.49], [0.18, 2, 0.13]);
-  for (const x of [-1.7, 1.7]) archedWindow(g, x, 2.4, 1.43, 1.2);
-  for (let i = -3; i <= 3; i++)
-    box(g, "#f8edf0", [i * 0.69, 4.15, 1.15], [0.4, 0.5, 0.55]);
-  box(g, "#d8bfce", [0, 3.85, 1.43], [5, 0.13, 0.16]);
-  box(g, "#e391b6", [0, 3.37, 1.47], [0.5, 0.7, 0.035]);
-  star(g, "#ffe9ac", [0, 3.4, 1.5], 0.15);
-
-  if (palace) {
-    cylinder(g, "#fff3dc", [0, 4, 0], [1.3, 2, 1.3]);
-    orb(g, "#e7c378", [0, 5.5, 0], [1.5, 1.5, 1.5]);
-    star(g, "#fff1a4", [0, 7.3, 0], 0.4);
-  }
-  g.scale.setScalar(scale);
-  return g;
-}
 export function rainbow(parent, scale = 1) {
   const g = group(parent);
-  ["#f09da9", "#ffc98b", "#ffe3a0", "#98d5b4", "#90cbe5", "#b4a2d8"].forEach(
+  ["#fb628b", "#ff984d", "#ffda58", "#60d79e", "#49baf6", "#ac83f0"].forEach(
     (c, i) => {
       mesh(
         g,
         geometry(
           `rainbow${i}`,
-          () => new THREE.TorusGeometry(9 - i * 0.46, 0.25, 6, 48, Math.PI),
+          () => new THREE.TorusGeometry(9 - i * 0.46, 0.294, 9, 68, Math.PI),
         ),
-        c,
+        c, undefined, undefined, { emissive: c, emissiveIntensity: .28 },
       );
     },
   );
@@ -313,22 +245,7 @@ export function potion() {
 }
 export function obstacle(parent, kind) {
   const g = group(parent);
-  if (kind === "puddle") {
-    orb(g, "#6fbcd6", [0, 0.03, 0], [1.5, 0.035, 1]);
-    mesh(
-      g,
-      geometry("ripple", () => new THREE.TorusGeometry(0.75, 0.025, 5, 24)),
-      "#c8f2fa",
-      [0, 0.07, 0],
-    ).rotation.x = -Math.PI / 2;
-  } else if (kind === "log") {
-    const l = cylinder(g, "#c39d7c", [0, 0.28, 0], [0.27, 2.2, 0.27]);
-    l.rotation.z = Math.PI / 2;
-    for (const x of [-1.1, 1.1]) {
-      const end = cylinder(g, "#e8cbb0", [x, 0.28, 0], [0.22, 0.03, 0.22]);
-      end.rotation.z = Math.PI / 2;
-    }
-  } else if (kind === "crystal") crystal(g, "#b0a0ed", 0.8);
+  if (kind === "crystal") crystal(g, "#b0a0ed", 0.8);
   else tree(g, "#82b58c", 0.65);
   return g;
 }

@@ -99,7 +99,7 @@ export function dressVerge(root, level) {
       grass.computeBoundingSphere();
       root.add(grass);
     }
-    if (["downtown", "fastfood", "waterpark"].includes(level.theme)) continue;
+    if (["cloud", "downtown", "fastfood", "waterpark"].includes(level.theme)) continue;
     const stones = new THREE.InstancedMesh(
       level.theme === "minecraft"
         ? geometry("block-stone", () => new THREE.BoxGeometry(1, 1, 1))
@@ -117,7 +117,7 @@ export function dressVerge(root, level) {
         s,
         (i % 2 ? 1 : -1) * (level.width / 2 + 0.4 + random(seed + 6) * 2),
       );
-      dummy.position.set(p.x, p.y, p.z);
+      dummy.position.set(p.x, p.y - .106, p.z);
       dummy.rotation.set(random(seed), random(seed + 10) * 6, 0);
       const scale = 0.1 + random(seed + 3) * 0.17;
       dummy.scale.set(scale * 1.5, scale * 0.6, scale);

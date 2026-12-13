@@ -5,7 +5,7 @@ The story, characters and core rules came from a six-year-old creative director,
 ## Original project assets
 
 - Mia, Glender and the unicorn cast: original Blender geometry, painted vertex colors, skeletons and facial shapes authored for Fairy Unicorn Chase. Source: `tools/blender_characters.py`; editable master: `art/characters/character-masters.blend`; runtime materials and animation: `src/characters/characters.js`. No downloaded character models, textures or animations are used. [Character art workflow](CHARACTER_ART.md).
-- Terrain, props, rainbows, icons and effects: original geometry authored for this game. Source lives in `src/worlds`, `src/art`, `src/game` and `src/ui`.
+- The [storybook and landmark sets](../art/scenery/README.md) contain 48 original Blender meshes made for this game. The terrain, procedural props, rainbows, icons and water effects live in `src/worlds`, `src/art`, `src/game` and `src/ui`.
 - Sparkly potion: original Blender mesh made through Blender MCP in a separate scene. Seven objects, 476 source vertices, approximately 28 KB GLB. Regeneration source: `tools/blender_potion.py`. The user's previously open Blender project was restored; no unrelated objects are in the exported asset.
 - Music, hoofbeats, water, potion, jump, button and celebration sounds: original Web Audio synthesis in `src/audio/audio.js`, with no external recordings.
 - Screenshots: actual browser renders of this game, captured by `tools/capture.mjs` and Playwright. The character-studio screenshots show the local art review scene; no stock or generated promotional substitute.

@@ -1,5 +1,5 @@
 import * as THREE from "three";
-import { coursePoint, courseItems } from "../config/levels.js";
+import { coursePoint, courseItems, groundWave } from "../config/levels.js";
 import {
   mesh,
   box,
@@ -17,7 +17,6 @@ import {
   flower,
   cloud,
   crystal,
-  castle,
   rainbow,
   candy,
   potion,
@@ -48,9 +47,12 @@ import { zebraFamily, grassIsland, flatTopTree, termiteMound, waterhole } from "
 
 import { loadZebraAssets, detachZebraSkins, addZebraSkinInstances } from "./zebra-assets.js";
 
+import { foothills } from "./foothills.js";
+import { Storybook, sample as rnd, loadStorybook } from "./storybook.js";
+
 let authoredPotion = null;
 export async function loadWorldAssets() {
-  await loadZebraAssets();
+  await Promise.all([loadZebraAssets(), loadStorybook()]);
   try {
     const gltf = await new GLTFLoader().loadAsync(
       new URL("assets/models/sparkle-potion.glb", document.baseURI).href,
@@ -60,16 +62,30 @@ export async function loadWorldAssets() {
     /* The original procedural bottle is a complete fallback. */
   }
 }
-const rnd = (n) => {
-  const v = Math.sin(n * 127.1 + 311.7) * 43758.5453;
-  return v - Math.floor(v);
-};
+// Shuffle each bank independently without changing the number of stations.
+// Keep a minimum gap at chunk boundaries even on the tightest bends.
+function stationOrder(seed) {
+  const slots = Array.from({ length: 9 }, (_, i) => i);
+  for (let i = 8; i > 0; i--) {
+    const j = Math.floor(rnd(seed + i) * (i + 1));
+    [slots[i], slots[j]] = [slots[j], slots[i]];
+  }
+  return slots;
+}
+
 function place(obj, level, s, lane, extraY = 0) {
   const p = coursePoint(level, s, lane);
   obj.position.set(p.x, p.y + extraY, p.z);
   obj.rotation.y = p.yaw;
   return obj;
 }
+const track = {
+  meadow: "petals", forest: "forest", cloud: "stars", castle: "stones",
+  candy: "confetti", crystal: "stars", garden: "petals", night: "stars",
+  palace: "stones", spooky: "stones", minecraft: "blocks", carnival: "confetti",
+  christmas: "stones", breakfast: "gingham", waterpark: "planks", fastfood: "blocks",
+};
+
 function roadGeometry(level, halfwidth, y = 0) {
   const verts = [],
     uvs = [],
@@ -108,16 +124,17 @@ export class World {
       this.root,
       geometry("ground", () => new THREE.CylinderGeometry(1100, 1100, 2, 64)),
       level.ground,
-      [0, -1.6, 0],
+      [0, -1.30 - groundWave(level), 0],
     );
     // Snow, cloud, stone and night grounds keep their colour; meadows get warm and cool drifts.
     const warmth = ["cloud", "christmas", "crystal", "night", "spooky", "underwater", "downtown"].includes(level.theme) ? 0.35 : 1;
     const groundPattern = level.theme === "underwater" ? "caustics" : "";
     ground.material = terrainMaterial(level.ground, { warmth, pattern: groundPattern });
     ground.userData.ownedMaterial = true;
+    const paved = ["downtown", "fastfood", "waterpark"].includes(level.theme);
     for (const [width, y, color] of [
       [35, -0.13, level.ground],
-      [level.width / 2 + (level.theme === "downtown" ? 1.4 : 0.15), -0.025, level.theme === "downtown" ? "#e4dfce" : level.ground],
+      [level.width / 2 + (paved ? 1.92 : 0.15), -0.025, level.theme === "downtown" ? "#e4dfce" : level.ground],
       [level.width / 2, 0, level.road],
     ]) {
       const m = mesh(this.root, roadGeometry(level, width, y), color);
@@ -129,11 +146,13 @@ export class World {
         halfwidth: width,
         verge: road ? -1 : level.width / 2,
         warmth,
-        pattern: road && level.theme === "breakfast" ? "gingham" : groundPattern,
+        pattern: road ? track[level.theme] ?? groundPattern : groundPattern,
         length: Math.PI * 2 * level.radius,
       });
       m.userData.ownedMaterial = true;
     }
+    foothills(this.root, level);
+    this.storybook = new Storybook(level);
     this.verge = dressVerge(this.root, level);
     this.water = new WaterGardens(this.root, level);
     this.ambient = new AmbientMagic(this.root, level);
@@ -143,10 +162,15 @@ export class World {
     for (let j = 0; j < 16; j++) {
       const chunk = group(this.root);
       this.chunks.push(chunk);
-      for (let k = 0; k < 9; k++) {
-        const s = ((j * 9 + k) / 144) * length;
+      this.storybook.district(j, this.glow);
+      const banks = [-1, 1].map(side => stationOrder(j * 79 + side * 23 + level.id * 197));
+      for (let station = 0; station < 9; station++) {
         for (const side of [-1, 1]) {
-          const seed = j * 40 + k * 2 + (side + 1) / 2 + level.id * 731;
+          const bank = (side + 1) / 2;
+          const k = banks[bank][station];
+          const seed = j * 40 + station * 2 + bank + level.id * 731;
+          const s = (j * 9 + station + .22 + rnd(seed + 137) * .55) * length / 144;
+          if (this.storybook.verge(s, side, seed, k)) continue;
           let dist = level.width / 2 + 3 + rnd(seed) * 9;
           let prop;
           switch (level.theme) {
@@ -215,84 +239,34 @@ export class World {
               if (k % 4 === 0) dist += 4;
               break;
             case "forest":
-              prop =
-                k % 3 === 0
-                  ? mushroom(chunk, level.accent, 1.8)
-                  : tree(chunk, level.foliage, 1 + rnd(seed + 2) * 0.7);
+              prop = mushroom(chunk, ["#c88dea", "#f9757c", "#48d6cd"][k / 3], 1.55 + rnd(seed + 4) * .95);
               break;
             case "cloud":
               prop = cloud(chunk, 1.2 + rnd(seed) * 1.8);
               break;
-            case "castle":
-              prop =
-                k % 8 === 0
-                  ? castle(chunk, level.foliage, 1.6)
-                  : tree(chunk, k % 2 ? "#b4c894" : "#e4adbd", 0.8);
-              break;
             case "candy":
-              prop =
-                k % 3 === 0
-                  ? mushroom(chunk, "#dd9cda", 1.7)
-                  : candy(
-                      chunk,
-                      [level.accent, "#eaa6c7", "#d3b4e5"][k % 3],
-                      1.1,
-                    );
+              prop = candy(chunk, [level.accent, "#ff88b7", "#af82ed"][Math.floor(k / 3)], 1.28);
               break;
             case "crystal":
               prop = crystal(
                 chunk,
-                ["#b5a6f2", "#78b9cf", "#f2bb96"][k % 3],
+                ["#b5a6f2", "#78b9cf", "#f2bb96"][Math.floor(k / 3)],
                 1.4 + rnd(seed),
               );
               break;
             case "garden":
-              prop =
-                k % 3
-                  ? flower(
-                      chunk,
-                      ["#f399b0", "#e7a3d5", "#ffdaa1"][k % 3],
-                      3 + rnd(seed) * 2,
-                    )
-                  : tree(chunk, level.foliage, 0.7);
+              prop = flower(chunk, ["#ff648a", "#c35be6", "#ffd452"][k / 3], 2.6 + rnd(seed) * 2.2);
               break;
             case "night":
-              prop =
-                k % 3 === 0
-                  ? crystal(chunk, "#9e91cc", 0.9)
-                  : tree(chunk, level.foliage, 1);
-              star(chunk, "#fff2ba", [0, 0, 0], 0.3);
+              prop = crystal(chunk, ["#9e91ec", "#74cced", "#e3b2ef"][k / 3], .9 + rnd(seed + 3));
               break;
-            case "mountain":
-              if (k % 3 === 0) {
-                prop = group(chunk);
-                cone(prop, "#b2adc4", [0, 9, 0], [8, 23, 8]);
-                cone(prop, "#f6f2f7", [0, 16.4, 0], [3.9, 8.3, 3.9]);
-                dist = 23 + rnd(seed) * 8;
-              } else prop = tree(chunk, level.foliage, 0.9);
-              break;
-            case "palace":
-              prop =
-                k % 7 === 0
-                  ? castle(chunk, level.foliage, 1.7, true)
-                  : flower(chunk, level.accent, 2);
-              break;
-            default:
-              prop =
-                k % 4
-                  ? flower(
-                      chunk,
-                      ["#f1aac0", "#ffe19a", "#b49edb"][k % 3],
-                      1.2 + rnd(seed),
-                    )
-                  : tree(chunk, level.foliage, 0.9 + rnd(seed) * 0.4);
           }
           place(
             prop,
             level,
             s,
             side * dist,
-            level.theme === "cloud" ? -1.4 : 0,
+            level.theme === "cloud" ? -.3 : -.12,
           );
           prop.rotation.y += (rnd(seed + 55) - 0.5) * 0.6;
           if (level.theme === "downtown") {
@@ -301,8 +275,6 @@ export class World {
           }
           if (["thundermans", "fastfood", "waterpark"].includes(level.theme)) prop.rotation.y = coursePoint(level, s).yaw + side * Math.PI / 2;
           if (
-            (level.theme === "castle" && k % 8 === 0) ||
-            (level.theme === "palace" && k % 7 === 0) ||
             level.theme === "pokemon" ||
             level.theme === "carnival" ||
             level.theme === "underwater" ||
@@ -310,26 +282,14 @@ export class World {
             level.theme === "breakfast" ||
             level.theme === "minecraft" ||
             (level.theme === "spooky" && k % 4 === 0) ||
-            level.theme === "candy"
+            level.theme === "candy" ||
+            level.theme === "garden"
           )
             prop.rotation.y += Math.PI;
-          if (
-            ["meadow", "forest", "castle", "palace", "garden", "pokemon"].includes(
-              level.theme,
-            )
-          ) {
-            for (let f = 0; f < 4; f++)
-              place(
-                flower(
-                  chunk,
-                  ["#f1aac0", "#ffe19a", "#b9a5de"][f % 3],
-                  0.55 + rnd(seed + f + 7) * 0.55,
-                ),
-                level,
-                s + f * 0.8 - 1.2,
-                side * (level.width / 2 + 0.9 + rnd(seed + f + 12) * 2.6),
-              );
-          }
+          if (["garden", "candy", "carnival", "christmas", "breakfast", "spooky"].includes(level.theme))
+            prop.rotation.y -= side * .54;
+          if (!["savannah", "waterpark", "fastfood", "thundermans", "downtown", "mountain"].includes(level.theme))
+            prop.scale.multiplyScalar(.86 + rnd(seed + 35) * .35);
         }
       }
       if (level.theme === "savannah") {
@@ -358,7 +318,7 @@ export class World {
           }
           for (let i = 0; i < 8; i++) {
             const s = (j + i / 8) * length / 16;
-            place(box(chunk, i % 2 ? "#f3e7cd" : "#76969c", [0, 0, 0], [0.7, 0.05, 3.6]), level, s, side * 6.5, 0.04);
+            place(box(chunk, i % 2 ? "#f3e7cd" : "#76969c", [0, 0, 0], [0.7, 0.05, 3.6]), level, s, side * 6.5, -0.01);
             if (i % 2) place(deckPlanter(chunk, 0.8), level, s + 3, side * 8);
           }
         }
@@ -379,7 +339,7 @@ export class World {
             const ps = (j + i / 8) * length / 16;
             const planter = place(foodPlanter(chunk, 0.7), level, ps + 2, side * 7.7);
             planter.rotation.y += side * Math.PI / 2;
-            place(box(chunk, i % 2 ? "#fff0d2" : "#659e9f", [0, 0, 0], [1, 0.06, 4.8]), level, ps, side * 6.5, 0.04);
+            place(box(chunk, i % 2 ? "#fff0d2" : "#659e9f", [0, 0, 0], [1, 0.06, 4.8]), level, ps, side * 6.5, -0.01);
           }
         }
       }
@@ -395,6 +355,16 @@ export class World {
         }
       }
       if (level.theme === "downtown") {
+        for (const side of [-1,1]) {
+          for (let i = 0; i < 6; i++) {
+            const seed = j * 51 + i * 7 + side;
+            const s = (j + (i + .27) / 6) * length / 16;
+            const block = (i+j)%3 === 1 ? officeTower(chunk) : storefront(chunk);
+            block.scale.set(1.4, .94 + rnd(seed) * 1.2, 1.3);
+            place(block, level, s, side * (28 + rnd(seed + 3) * 2), -.14);
+            block.rotation.y += side * Math.PI / 2;
+          }
+        }
         for (let i = 0; i < 10; i++) {
           const s = (j + i / 10) * length / 16;
           place(box(chunk, "#f3e8bf", [0, 0, 0], [0.16, 0.025, 2.6]), level, s, 0, 0.03);
@@ -411,6 +381,7 @@ export class World {
       chunk.traverse((o) => {
         if (o.isMesh) o.castShadow = true;
       });
+      this.storybook.finishChunk(chunk);
     }
     const landmarks = group(this.root);
     for (let i = 0; i < 28; i++) {
@@ -421,20 +392,6 @@ export class World {
       if (level.theme === "downtown") {
         for (const side of [-1, 1]) {
           place(skylineTower(landmarks, 0.8 + rnd(i + 7) * 0.6), level, s, side * (42 + rnd(i + 3) * 22));
-        }
-      }
-      if (!["crystal", "cloud", "minecraft", "downtown"].includes(level.theme)) {
-        for (const side of [-1, 1]) {
-          const tone = new THREE.Color(level.foliage)
-            .lerp(new THREE.Color(level.sky), 0.2 + 0.2 * rnd(i + 14))
-            .getStyle();
-          const hill = orb(
-            landmarks,
-            tone,
-            [0, 0, 0],
-            [21 + rnd(i + 3) * 14, 8 + rnd(i + 5) * 12, 26 + rnd(i + 9) * 13],
-          );
-          place(hill, level, s, side * (48 + rnd(i + 8) * 35), -3.5);
         }
       }
       if (level.theme === "cloud") {
@@ -457,30 +414,7 @@ export class World {
     for (let i = 0; i < 8; i++) {
       const s = (i * length) / 8;
       if (["meadow", "cloud", "mountain", "palace"].includes(level.theme))
-        place(rainbow(landmarks, 1.7), level, s, 0, 0.7);
-      if (
-        ["meadow", "forest", "garden", "castle", "candy", "palace"].includes(
-          level.theme,
-        )
-      )
-        place(
-          orb(landmarks, level.foliage, [0, 0, 0], [15, 5 + rnd(i) * 7, 18]),
-          level,
-          s + 22,
-          35,
-          -1.5,
-        );
-      if (level.theme === "mountain") {
-        const m = cone(landmarks, "#aca8c2", [0, 0, 0], [22, 48, 22]);
-        place(m, level, s, -55, 16);
-        place(
-          cone(landmarks, "#f5eef6", [0, 0, 0], [10, 22, 10]),
-          level,
-          s,
-          -55,
-          30,
-        );
-      }
+        place(rainbow(landmarks, i % 2 ? 1.68 : 1.37), level, s + (i % 2 ? 45 : 65), 0, 0.48);
       if (level.theme === "pokemon") {
         const gate = place(pokeGate(landmarks), level, s + 65, 0);
         gate.rotation.y += Math.PI;
@@ -537,7 +471,7 @@ export class World {
           place(grassBlock(landmarks, 2), level, s + 12, side * 7);
         }
       }
-      if (level.theme === "spooky") place(spookyHall(landmarks), level, s + 52, 0);
+      if (level.theme === "spooky" && i%4===3) place(spookyHall(landmarks), level, s + 52, 0);
       if (level.theme === "crystal") {
         place(
           cone(landmarks, "#454869", [0, 0, 0], [24, 40, 22]),
@@ -634,15 +568,17 @@ export class World {
       }
     }
     for (const item of courseItems(level)) {
+      if (this.storybook.obstacle(item)) continue;
       if (item.kind === "potion") {
         const g = group(this.root);
         g.name = "Potion pickup";
         const model = authoredPotion ? authoredPotion.clone() : potion();
+        model.scale.multiplyScalar(1.18);
         g.add(model);
         place(g, level, item.s, item.lane, 0.6);
-        g.userData = { ...item, baseY: g.position.y };
+        g.userData = { ...item, baseY: g.position.y, facing: g.rotation.y + Math.PI };
         this.potions.push(g);
-        g.userData.glowIndex = this.glow.add(g.position, "#9ae9ff", 2.7, 0.62);
+        g.userData.glowIndex = this.glow.add(g.position, "#61dcff", 3.1, 0.28);
       } else {
         const g = level.theme === "minecraft" && item.kind === "tree"
           ? blockTree(this.root, 0.65)
@@ -668,6 +604,7 @@ export class World {
         bake(g);
       }
     }
+    this.storybook.finishChunk(this.root);
     if (
       ["garden", "meadow", "forest", "castle", "palace", "pokemon"].includes(level.theme)
     )
@@ -690,7 +627,8 @@ export class World {
     if (level.theme === "underwater") this.reefLife = new ReefLife(this.root, level);
     if (level.theme === "christmas") this.snowfall = new Snowfall(this.root, level);
   }
-  update(time, chase, camera) {
+  update(time, chase, camera, focus) {
+    if (camera && focus) this.storybook.cull(camera, focus, this.scene.fog.far);
     if (this.sky && camera) {
       this.sky.position.copy(camera.position);
       const direction = new THREE.Vector3();
@@ -707,20 +645,25 @@ export class World {
     terrainTime.value = time;
     this.ambient.update(time, chase?.s ?? 0);
     this.verge.update(time);
+    this.storybook.update(time);
     this.water.update(time);
     this.reefLife?.update(time, chase?.s ?? 0);
     this.snowfall?.update(time, chase?.s ?? 0);
     for (const p of this.potions) {
-      p.rotation.y = time * 0.8;
+      const item = p.userData;
+      p.rotation.y = item.facing + Math.sin(time * 1.9 + item.s) * .48;
       p.position.y =
         p.userData.baseY + Math.sin(time * 2 + p.userData.s) * 0.15;
       const lap = chase ? Math.floor(chase.s / chase.lap) : 0;
-      p.visible = !chase?.collected.has(`${lap}:${p.userData.id}`);
+      // A missed bottle behind the rider must not flare into the camera.
+      const ahead = chase ? (item.s - chase.s % chase.lap + chase.lap) % chase.lap : 0;
+      const upcoming = chase && item.s < chase.s % chase.lap ? lap + 1 : lap;
+      p.visible = !!chase && ahead < 165 && !chase.collected.has(`${upcoming}:${item.id}`);
       this.glowPosition.copy(p.position).y += 0.65;
       this.glow.set(
         p.userData.glowIndex,
         this.glowPosition,
-        p.visible ? 2.7 + Math.sin(time * 3 + p.userData.s) * 0.22 : 0,
+        p.visible ? 3.12 + Math.sin(time * 3 + p.userData.s) * 0.21 : 0,
       );
     }
     for (const ghost of this.ghosts) {

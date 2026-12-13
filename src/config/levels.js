@@ -217,7 +217,9 @@ export function courseItems(level) {
       lane: [0, -2.6, 2.6, 0, 1.6, -1.6][k % 6],
       radius: 1.9,
     });
-    if (k % 3 === 1)
+    // Course geometry wraps at the finish line, but triggers belong to one
+    // lap. Don't draw a final obstacle back at the start with no interaction.
+    if (k % 3 === 1 && s + 18 < length)
       items.push({
         id: `j${k}`,
         kind: k % 2 ? "puddle" : "log",
@@ -225,7 +227,7 @@ export function courseItems(level) {
         lane: [0, 2.5, -2.5][Math.floor(k / 3) % 3],
         radius: 1.8,
       });
-    if (k % 4 === 2)
+    if (k % 4 === 2 && s + 25 < length)
       items.push({
         id: `o${k}`,
         kind: level.theme === "crystal" ? "crystal" : "tree",

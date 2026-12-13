@@ -31,6 +31,13 @@ test("every chase is physically catchable even without steering", () => {
     assert.ok(c.time < 120);
   }
 });
+test("no prop wraps past the finish line and appears before its trigger", () => {
+  for (const level of LEVELS) {
+    const chase = new Chase(level);
+    for (const item of chase.items)
+      assert.ok(item.s >= 0 && item.s < chase.lap, `${level.name} / ${item.id}`);
+  }
+});
 test("steering responds and recenters; boundaries are forgiving", () => {
   const c = new Chase(LEVELS[0]);
   for (let i = 0; i < 40; i++) c.step(0.05, -1);
