@@ -1,4 +1,5 @@
 import * as THREE from "three";
+import { RoundedBoxGeometry } from "three/addons/geometries/RoundedBoxGeometry.js";
 import { LEVELS, coursePoint, groundWave } from "../config/levels.js";
 import {
   makeRider,
@@ -8,15 +9,15 @@ import {
 } from "../characters/characters.js";
 import { World } from "../worlds/world.js";
 import { Chase } from "./chase.js";
+import { GuideStar } from "./guide-star.js";
 import { Particles } from "./particles.js";
+import { WaterMagic } from "./water-magic.js";
 import { RainbowTrail } from "./rainbow-trail.js";
 import {
   disposeTree,
   group,
   mesh,
   geometry,
-  orb,
-  tube,
   cylinder,
 } from "../art/primitives.js";
 import {
@@ -26,7 +27,8 @@ import {
   terrainMaterial,
   paintDetail,
 } from "../art/atmosphere.js";
-import { rainbow, flower } from "../worlds/props.js";
+import { rainbow } from "../worlds/props.js";
+import { dressStage } from "../worlds/storybook.js";
 
 export class GameScene {
   constructor(
@@ -89,34 +91,7 @@ export class GameScene {
     this.scene.add(this.player);
     this.unicorn = makeCollectionUnicorn(0, this.characterOptions);
     this.scene.add(this.unicorn);
-    this.waterStream = group(this.player);
-    this.waterStream.name = "Mia water magic";
-    this.waterDrops = [];
-    const stream = tube(
-      this.waterStream,
-      "#48bcec",
-      [
-        [0.46, 2.7, 0.6],
-        [0.5, 3.5, 2.1],
-        [0.5, 3.65, 3.6],
-        [0.5, 3, 5.8],
-      ],
-      0.035,
-    );
-    stream.material = stream.material.clone();
-    stream.material.transparent = true;
-    stream.material.opacity = 0.55;
-    for (let i = 0; i < 14; i++) {
-      const drop = orb(
-        this.waterStream,
-        i % 3 ? "#49b9ed" : "#8ae6fa",
-        [0, 0, 0],
-        [0.095, 0.16, 0.095],
-        { emissive: "#218abe", emissiveIntensity: 0.12, roughness: 0.25 },
-      );
-      this.waterDrops.push(drop);
-    }
-    this.waterStream.visible = false;
+    this.sprayArt = new WaterMagic(this.scene);
     this.shadowRoot = group(this.scene);
     this.shadows = [0, 1].map(() => {
       const s = mesh(
@@ -133,6 +108,8 @@ export class GameScene {
     });
     this.particles = new Particles(this.scene);
     this.trail = new RainbowTrail(this.scene);
+    this.guideStar = new GuideStar();
+    this.scene.add(this.guideStar);
     this.steer = 0;
     this.mode = "title";
     this.state = null;
@@ -150,6 +127,8 @@ export class GameScene {
       this.camera.aspect = innerWidth / innerHeight;
       this.camera.updateProjectionMatrix();
       if (this.mode === "title" && this.level) this.setStageCamera(true);
+      if (this.mode === "final" || this.mode === "celebrate")
+        this.setStageCamera(false, true);
     };
     addEventListener("resize", this.resize);
     this.resize();
@@ -240,10 +219,9 @@ export class GameScene {
     this.friends = [];
     this.mode = "title";
     this.state = null;
-    this.waterStream.visible = false;
+    this.sprayArt.clear();
     this.trail.clear();
     this.position(this.player, 0, 0);
-    this.position(this.unicorn, 7, -3);
     this.player.visible = true;
     this.unicorn.visible = true;
     this.camera.fov = 48;
@@ -255,7 +233,7 @@ export class GameScene {
     this.state = new Chase(this.level);
     this.mode = "playing";
     this.steer = 0;
-    this.waterStream.visible = false;
+    this.sprayArt.clear();
     this.position(this.player, 0);
     this.position(this.unicorn, this.state.unicornS);
     this.camera.fov = 52;
@@ -279,78 +257,89 @@ export class GameScene {
   }
   celebrate(final = false) {
     this.mode = final ? "final" : "celebrate";
+    this.guideStar.visible = false;
     this.trail.clear();
     this.steer = 0;
-    this.waterStream.visible = false;
+    this.sprayArt.clear();
     const s = this.state.s;
-    this.position(this.player, s, 1.7);
-    this.position(this.unicorn, s + 0.7, -1.7);
+    this.camera.fov = 52;
+    this.camera.updateProjectionMatrix();
     this.setStageCamera(false, false);
-    if (final) {
-      this.unicorn.visible = false;
-      const expandedCast = LEVELS.length > 18;
-      const rows = expandedCast ? Math.ceil(LEVELS.length / 9) : 2;
-      const columns = Math.ceil(LEVELS.length / rows);
-      for (let i = 0; i < LEVELS.length; i++) {
-        const u = makeCollectionUnicorn(i, this.characterOptions);
-        this.scene.add(u);
-        const row = Math.floor(i / columns);
-        const inRow = Math.min(columns, LEVELS.length - row * columns);
-        this.position(u, s + row * (expandedCast ? 4.1 : 4.5) - 1,
-          ((i % columns) - (inRow - 1) / 2) * 2.7,
-          expandedCast ? (rows - row - 1) * 0.8 : 0);
-        u.scale.setScalar(0.72);
-        this.friends.push(u);
-      }
-      this.position(this.player, expandedCast ? s + rows * 4.1 : s - 3, 0);
-    }
-    // A clear celebration island guarantees the portrait camera cannot enter a nearby castle/tree.
+    // Keep the whole cast on a level stage even when the catch was on
+    // a slope or bend. All positions use the same frame as the portrait.
     this.world.root.visible = false;
     this.celebrationArt = group(this.scene);
     const base = coursePoint(this.level, s);
+    const stage = group(this.celebrationArt, [base.x, base.y, base.z]);
+    stage.rotation.y = base.yaw + (final ? 0.08 : 0.46);
     const island = cylinder(
-      this.celebrationArt,
+      stage,
       this.level.ground,
-      [base.x, base.y - 0.6, base.z],
+      [0, -0.6, 0],
       [32, 1, 32],
     );
     island.material = terrainMaterial(this.level.ground);
     island.userData.ownedMaterial = true;
-    cylinder(
-      this.celebrationArt,
-      this.level.road,
-      [base.x, base.y - 0.24, base.z],
-      [16, 0.25, 16],
-    );
-    if (final && LEVELS.length > 18) {
+    if (final) {
+      this.unicorn.visible = false;
       const rows = Math.ceil(LEVELS.length / 9);
       const columns = Math.ceil(LEVELS.length / rows);
-      for (let row = 0; row < rows - 1; row++) {
-        const p = coursePoint(this.level, s + row * 4.1 - 1);
-        const rise = (rows - row - 1) * 0.8;
-        const tier = cylinder(this.celebrationArt, "#eee6d2",
-          [p.x, p.y + rise / 2 - 0.06, p.z],
-          [(columns - 1) * 1.35 + 1.5, rise + 0.08, 1.8]);
-        tier.name = "Friend celebration riser";
-        tier.rotation.y = p.yaw;
+      const placeOnStage = (model, x, y, z, turn) => {
+        model.position
+          .set(x, y, z)
+          .applyQuaternion(stage.quaternion)
+          .add(stage.position);
+        model.rotation.y = stage.rotation.y + turn;
+      };
+      for (let row = 0; row < rows; row++) {
+        const count = Math.min(columns, LEVELS.length - row * columns);
+        const rise = (rows - row - 1) * 0.94;
+        const z = row * 4.1 - 1.35;
+        const width = (count - 1) * 2.7 + 3.25;
+        if (rise > 0) {
+          const block = geometry(
+            "risers-" + width + "-" + rise,
+            () => new RoundedBoxGeometry(width, rise + 0.07, 4.1, 2, 0.18),
+          );
+          const step = mesh(stage, block, "#f9efdb", [0, rise / 2 - 0.085, z]);
+          step.name = "Friend celebration riser";
+          const ribbon = geometry(
+            "trim-" + width,
+            () => new RoundedBoxGeometry(width + 0.02, 0.105, 4.12, 2, 0.05),
+          );
+          mesh(stage, ribbon, "#eda954", [0, rise - 0.31, z]);
+        }
+        for (let col = 0; col < count; col++) {
+          const u = makeCollectionUnicorn(
+            row * columns + col,
+            this.characterOptions,
+          );
+          this.scene.add(u);
+          const x = (col - (count - 1) / 2) * 2.7;
+          const gap = rise === 0 ? Math.sign(x) * 0.98 : 0;
+          placeOnStage(
+            u,
+            x + gap,
+            rise,
+            z,
+            -0.033 * x + (col % 2 ? 0.18 : -0.18),
+          );
+          u.scale.setScalar(0.82);
+          this.friends.push(u);
+        }
       }
-    }
-    for (let i = 0; i < 18; i++) {
-      const a = (i / 18) * Math.PI * 2,
-        f = flower(
-          this.celebrationArt,
-          [this.level.accent, "#ffe0a0", "#eaa6c4"][i % 3],
-          1.4,
-        );
-      f.position.set(
-        base.x + Math.cos(a) * 14,
-        base.y,
-        base.z + Math.sin(a) * 14,
+      placeOnStage(this.player, 0, 0, rows * 4.1 - 0.3, -0.18);
+    } else {
+      const disc = geometry(
+        "stage disc",
+        () => new THREE.CylinderGeometry(1, 1, 1, 72),
       );
-      f.rotation.y = -a;
+      mesh(stage, disc, "#ffdc8e", [0, -0.12, 0], [4.2, 0.17, 3.15]);
+      mesh(stage, disc, this.level.road, [0, -0.103, 0], [4.05, 0.17, 3.0]);
     }
-    const arc = rainbow(this.celebrationArt, final ? 1.45 : 0.85);
-    this.position(arc, s - 7, 0, 0.5);
+    dressStage(stage, this.level.theme, final);
+    const arc = rainbow(stage, final ? 1.74 : 1.06);
+    arc.position.set(0, 0.35, final ? -9 : -6.3);
     const heartShape = new THREE.Shape();
     heartShape.moveTo(0, -0.45);
     heartShape.bezierCurveTo(-0.9, 0.05, -0.75, 0.8, 0, 0.4);
@@ -370,12 +359,14 @@ export class GameScene {
         [0.32, 0.32, 0.32],
         { side: THREE.DoubleSide, emissive: color, emissiveIntensity: 0.55 },
       );
-      this.position(
-        heart,
-        s - 3 + (i % 3) * 2,
-        (i % 2 ? -1 : 1) * (2.5 + Math.floor(i / 3)),
-        3 + Math.floor(i / 3) * 0.5,
+      const side = i % 2 ? -1 : 1;
+      heart.position.set(
+        side * (3.24 + (i % 3) * 0.79),
+        2.04 + Math.floor(i / 2) * 0.59,
+        -1 - (i % 3),
       );
+      if (final) heart.position.multiplyScalar(2.6);
+      heart.position.applyQuaternion(stage.quaternion).add(stage.position);
       heart.userData.baseY = heart.position.y;
       heart.userData.phase = i;
     }
@@ -386,58 +377,71 @@ export class GameScene {
     );
   }
   setStageCamera(title = false, snap = false) {
-    const s = this.state?.s ?? 0,
-      p = coursePoint(this.level, s),
-      f = new THREE.Vector3(p.fx, 0, p.fz),
-      right = new THREE.Vector3(p.fz, 0, -p.fx),
-      base = new THREE.Vector3(p.x, p.y, p.z);
-    const portraitTitle = title && this.camera.aspect < 0.8;
-    const expandedFinale = this.mode === "final" && LEVELS.length > 18;
-    const rows = Math.ceil(LEVELS.length / 9);
-    const distance = expandedFinale
-      ? (24 + Math.max(0, rows - 3) * 3) * Math.max(1, 1.25 / this.camera.aspect)
-      : this.mode === "final" || portraitTitle ? 18 : 10;
-    const cam = base
-      .clone()
-      .addScaledVector(f, distance * 0.85)
-      .addScaledVector(right, distance * 0.72)
-      .add(
-        new THREE.Vector3(
-          0,
-          expandedFinale ? 10.5 * Math.max(1, 1.25 / this.camera.aspect) : this.mode === "final" || portraitTitle ? 7 : 5.2,
-          0,
-        ),
-      );
-    const look = base.clone().add(new THREE.Vector3(0, 1.9, 0));
-    if (expandedFinale) {
-      look.addScaledVector(f, (rows - 1) * 2.05);
-      look.y += 0.6;
-    } else if (portraitTitle) {
-      look.y = base.y + 6.4;
-    } else if (title) {
-      look.addScaledVector(right, -4.1);
-      cam.addScaledVector(right, -3.6);
+    const s = this.state?.s ?? 0;
+    const p = coursePoint(this.level, s);
+    const base = new THREE.Vector3(p.x, p.y, p.z);
+    const aspect = this.camera.aspect;
+    const portrait = title && aspect <= 1;
+    const final = this.mode === "final";
+    const yaw = p.yaw + (title ? 0.67 : final ? 0.08 : 0.46);
+    const front = new THREE.Vector3(Math.sin(yaw), 0, Math.cos(yaw));
+    const across = new THREE.Vector3(front.z, 0, -front.x);
+    const look = base.clone();
+    let distance, rise;
+    if (title) {
+      distance = portrait ? 16 : 9.35 * Math.max(1, 1.26 / aspect);
+      rise = portrait ? 2 : 2.73;
+      look.y += portrait ? 5.6 : 1.73;
+      if (!portrait) look.addScaledVector(across, -distance * 0.257 * aspect);
+      this.unicorn.position
+        .copy(base)
+        .addScaledVector(across, -2.82)
+        .addScaledVector(front, -0.51);
+      this.unicorn.rotation.y = yaw + 0.76;
+      // The landscape menu pushes the camera to one side. Compensate for
+      // that viewing angle so both friends keep a three-quarter silhouette.
+      this.player.rotation.y = yaw - 0.43 - (portrait ? 0 : Math.atan(0.257 * aspect));
+      if (portrait) look.addScaledVector(across, -1.41);
+    } else if (final) {
+      const fit = Math.max(1, 1.32 / aspect);
+      distance = 23.8 * fit;
+      rise = 10.75 * fit;
+      look.addScaledVector(front, 4.25);
+      look.y += 2.65;
+    } else {
+      distance = (innerHeight < 450 ? 9.65 : 8.65) * Math.max(1, 1.04 / aspect);
+      rise = 2.22;
+      look.y += 1.94;
+      this.player.position.copy(base).addScaledVector(across, -1.47);
+      this.unicorn.position.copy(base).addScaledVector(across, 1.47);
+      this.player.rotation.y = yaw + 0.48;
+      this.unicorn.rotation.y = yaw - 0.68;
     }
     this.stageLook = look;
-    this.stageCam = cam;
-    if (title || snap) {
-      this.camera.position.copy(cam);
-      this.camera.lookAt(look);
-    }
+    this.stageCam = look.clone().addScaledVector(front, distance);
+    this.stageCam.y += rise;
+    // Cut to the front of the stage, then ease in. Interpolating from the
+    // chase camera would fly right through the characters and the rainbow.
+    const pullback = title || snap || this.reducedMotion ? 1 : 1.12;
+    this.camera.position.lerpVectors(look, this.stageCam, pullback);
+    this.camera.lookAt(look);
   }
   updateChaseCamera(dt, snap = false) {
     const c = this.state,
       p = coursePoint(this.level, c.s),
       f = new THREE.Vector3(p.fx, 0, p.fz),
       base = new THREE.Vector3(p.x, p.y, p.z);
+    // Look a little farther into bends. Rise above Mia’s wings for the
+    // last few metres so the two ponies stay distinct as the gap closes.
+    const close = 1 - THREE.MathUtils.smoothstep(c.distance, 5, 24);
     const cam = base
       .clone()
       .addScaledVector(f, -10.8)
-      .add(new THREE.Vector3(0, 6.1, 0));
+      .add(new THREE.Vector3(0, 6.55 + 1.65 * close, 0));
     const side = new THREE.Vector3(-p.fz, 0, p.fx);
     cam.addScaledVector(side, c.lane * 0.28);
-    const ahead = coursePoint(this.level, c.s + 10, c.lane * 0.2),
-      look = new THREE.Vector3(ahead.x, ahead.y + 1.2, ahead.z);
+    const ahead = coursePoint(this.level, c.s + 12 - 4 * close, c.lane * 0.2),
+      look = new THREE.Vector3(ahead.x, ahead.y + 0.46 + close * 0.56, ahead.z);
     this.camera.position.lerp(cam, snap ? 1 : 1 - Math.exp(-dt * 6));
     this.camera.lookAt(look);
     const target = 52 + (c.boost > 0 && !this.reducedMotion ? 3 : 0);
@@ -454,7 +458,7 @@ export class GameScene {
     if (this.mode === "playing") {
       const c = this.state;
       c.step(dt, this.steer);
-      const p = this.position(this.player, c.s, c.lane, c.jumpHeight);
+      this.position(this.player, c.s, c.lane, c.jumpHeight);
       this.trail.update(dt, this.player, c.boost > 0 && !this.reducedMotion);
       this.position(this.unicorn, c.unicornS, c.unicornLane);
       animatePony(this.player, time, {
@@ -466,27 +470,20 @@ export class GameScene {
       });
       animatePony(this.unicorn, time, { reduced: this.reducedMotion });
       this.updateChaseCamera(dt);
-      this.waterStream.visible = c.water > 0;
-      this.waterDrops.forEach((drop, i) => {
-        const t = (time * 1.6 + i / 14) % 1;
-        drop.position.set(
-          0.5 + Math.sin(i) * 0.05,
-          2.7 + Math.sin(t * Math.PI) * 0.95,
-          0.6 + t * 5.6,
-        );
-        drop.scale.set(0.08 + t * 0.05, 0.13 + t * 0.08, 0.08 + t * 0.05);
-      });
-      if (c.water > 0) {
-        const source = this.player.localToWorld(
-          new THREE.Vector3(0.42, 2.75, 0.4),
+      if (
+        !this.reducedMotion &&
+        Math.floor(c.time * 16) !== Math.floor((c.time - dt) * 16)
+      ) {
+        const tail = this.unicorn.localToWorld(
+          new THREE.Vector3(0, 1.35, -1.4),
         );
         this.particles.emit(
-          source,
-          "#79d8fc",
-          3,
-          new THREE.Vector3(p.fx * 10, 3, p.fz * 10),
+          tail,
+          Math.floor(c.time * 16) % 2 ? "#ffe17b" : "#fff7ee",
+          1,
         );
       }
+      this.sprayArt.update(dt, c, this.player, this.level, this.reducedMotion);
       if (c.boost > 0 && !this.reducedMotion)
         this.particles.emit(
           this.player.position.clone().add(new THREE.Vector3(0, 0.6, 0)),
@@ -517,7 +514,10 @@ export class GameScene {
         celebrate: this.mode !== "title",
         reduced: this.reducedMotion,
       });
-      animatePony(this.unicorn, time, { running: false, reduced: this.reducedMotion });
+      animatePony(this.unicorn, time, {
+        running: false,
+        reduced: this.reducedMotion,
+      });
       this.friends.forEach((u) =>
         animatePony(u, time, {
           running: false,
@@ -549,19 +549,34 @@ export class GameScene {
     const c = this.state;
     [this.player, this.unicorn].forEach((m, i) => {
       const sh = this.shadows[i];
+      const jumping =
+        i === 0 && (this.mode === "playing" || this.mode === "paused");
+      const jump = jumping ? (c?.jumpHeight ?? 0) : 0;
       sh.position.copy(m.position);
-      sh.position.y -= i === 0 ? (c?.jumpHeight ?? 0) : 0;
-      sh.position.y += 0.035;
+      sh.position.y += 0.035 - jump;
       sh.rotation.z = m.rotation.y;
       sh.visible = m.visible;
-      const jump = i === 0 ? (c?.jumpHeight ?? 0) : 0;
       sh.material.uniforms.opacity.value = 0.24 / (1 + jump * 0.6);
       sh.scale.set(1.05 + jump * 0.18, 1.65 + jump * 0.18, 1);
     });
     if (this.mode !== "paused") {
-      this.world.update(this.reducedMotion ? 0 : time, c, this.camera);
+      if (this.world.root.visible)
+        this.world.update(
+          this.reducedMotion ? 0 : time,
+          c,
+          this.camera,
+          this.player.position,
+        );
       this.particles.step(dt);
     }
+    if (this.mode === "playing")
+      this.guideStar.follow(
+        this.unicorn,
+        this.camera,
+        c.distance,
+        this.reducedMotion ? 0 : time,
+      );
+    else if (this.mode !== "paused") this.guideStar.visible = false;
     this.atmosphere.update(this.camera, this.reducedMotion ? 0 : time);
     const focus = this.player.position;
     this.sun.target.position.copy(focus);
@@ -583,7 +598,10 @@ export class GameScene {
     this.world?.dispose();
     this.atmosphere.dispose();
     this.trail.dispose();
+    this.sprayArt.dispose();
     this.particles.dispose();
+    this.guideStar.dispose();
+    if (this.celebrationArt) disposeTree(this.celebrationArt);
     this.shadows.forEach((s) => s.material.dispose());
     disposeTree(this.player);
     disposeTree(this.unicorn);
@@ -616,6 +634,7 @@ export function renderPortraits() {
   const images = [];
   for (let i = 0; i < LEVELS.length; i++) {
     const u = makeCollectionUnicorn(i, { environment: environment.texture });
+    u.rotation.y = [-0.18, 0.09, -0.27, 0.19][i % 4];
     scene.add(u);
     renderer.render(scene, camera);
     images.push(renderer.domElement.toDataURL("image/png"));

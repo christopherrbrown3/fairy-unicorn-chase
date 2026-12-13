@@ -2,7 +2,7 @@
 
 **A little fairy. A starry pony. Twenty-two magical new friends.**
 
-[![Mia riding Glender in the actual Fairy Unicorn Chase title scene](docs/screenshots/character-title.png)](https://fuc.christopherbrown.ai)
+[![Mia riding Glender in the actual Fairy Unicorn Chase title scene](docs/screenshots/storybook-title.jpg)](https://fuc.christopherbrown.ai)
 
 ### [Play Fairy Unicorn Chase →](https://fuc.christopherbrown.ai)
 
@@ -15,7 +15,7 @@ The idea, characters, and rules came from a six-year-old creative director, with
 - **Just steer.** Glender runs automatically. Hold a big arrow, release to settle back into the middle, and enjoy the winding path.
 - **A friendly chase.** Potions help you really close the distance. Gentle assistance keeps every unicorn catchable; there are no lives, countdowns, or fail screens.
 - **A living storybook.** Grass sways beside lily ponds, clouds drift overhead, and a rainbow ribbon follows Glender during a potion boost.
-- **A splash of magic.** Mia raises her arm and sprays a sparkling blue water stream. It is harmless, joyful, and completely optional.
+- **A splash of magic.** Mia sends a blue arc sailing from her palm. It breaks into droplets and lands in a splash of ripples. It is harmless, joyful, and completely optional.
 - **Wheee!** Glender automatically jumps over puddles and logs. Trees give a little bump and a brief slowdown.
 - **A growing collection.** Catch a unicorn, celebrate together, unlock the next world, and reveal a new friend in the collection book.
 - **A grand finale.** Mia, Glender, and all twenty-two unicorns gather on a flower-ringed island under a rainbow.
@@ -37,16 +37,16 @@ Sharing [the game link](https://fuc.christopherbrown.ai/) supplies a custom 1200
 
 ## Meet Mia & Glender
 
-Mia has flowing blonde locks, a blue dress, gently fluttering fairy wings, and water powers. She rides **Glender**, an apricot pony with a golden-yellow mane and tail, star markings, a cheerful gallop, and a knack for hopping over puddles.
+Mia has flowing blonde locks, a blue dress, gently fluttering fairy wings, and water powers. She rides **Glender**, a dappled chestnut pony with a golden-yellow mane and tail, star markings, a cheerful gallop, and a knack for hopping over puddles.
 
-The unicorns have white coats, gold horns, friendly faces, and twenty-two different mane and tail colors. They are playing chase with Mia, and are happy to be found.
+The unicorns have white coats, gold horns and twenty-two different mane and tail colors. Some have a short bob and others have long, flowing locks. They are playing chase with Mia, and are happy to be found.
 
-**Character art:** Mia, Glender and the unicorns use original
+Mia, Glender and the unicorns use original
 skinned Blender models with connected anatomy, sculpted faces, swept hair,
 detailed riding clothes and tack, and translucent veined wings. The image below
 is an actual render from the local character studio.
 
-![Mia riding Glender beside a white unicorn in the local character studio](docs/screenshots/character-cast.png)
+![Mia riding Glender beside a white unicorn in the local character studio](docs/screenshots/storybook-duo.jpg)
 
 With `npm run dev` running, open `/art/characters/preview.html` to turn and zoom
 the models, try their gallop and jump, and inspect all twenty-two unicorn palettes.
@@ -56,17 +56,17 @@ the models, try their gallop and jump, and inspect all twenty-two unicorn palett
 
 These are real screenshots of the running game, captured at an iPad-sized landscape viewport.
 
-| Above the clouds | Into the crystals |
+| Rainbow Meadow | Enchanted Forest |
 | --- | --- |
-| ![Mia and Glender following Skye through clouds and a rainbow arch](docs/screenshots/cloud.jpg) | ![Mia and Glender chasing Amber toward a crystal cave arch](docs/screenshots/crystal.jpg) |
-| **Butterfly Garden** | **A butterfly, up close** |
-| ![Patterned butterflies accompanying Mia through the garden](docs/screenshots/garden.jpg) | ![In-game model detail showing scalloped patterned wings, eyespots and antennae](docs/screenshots/butterfly-detail.jpg) |
-| **Mia’s water magic** | **Glender’s automatic jump** |
-| ![Visible blue water droplets spraying forward from Mia](docs/screenshots/water.jpg) | ![Glender jumping over a puddle on the magical track](docs/screenshots/jump.jpg) |
-| **Our unicorn friends** | **The original ten together** |
-| ![The collection book with the original ten colorful white unicorns revealed](docs/screenshots/collection.jpg) | ![Mia, Glender and the original ten unicorns celebrating together](docs/screenshots/finale.jpg) |
+| ![A windmill and cottage by the rainbow road](docs/screenshots/storybook-meadow.jpg) | ![A snail watching the chase from the forest verge](docs/screenshots/storybook-snail.jpg) |
+| **Candy Carnival** | **Coral Lagoon** |
+| ![A colorful Ferris wheel at the fairground](docs/screenshots/storybook-carnival.jpg) | ![A sea turtle in the lagoon](docs/screenshots/storybook-underwater.jpg) |
+| **Mia’s water magic** | **Starlight Valley** |
+| ![Water splitting into droplets and splashing on the road](docs/screenshots/storybook-spray.jpg) | ![Glowing flower lamps in Starlight Valley](docs/screenshots/storybook-lamps.jpg) |
+| **Meeting Sunny** | **All twenty-two friends** |
+| ![Sunny, Glender and Mia under the rainbow](docs/screenshots/storybook-sunny.jpg) | ![All twenty-two unicorns celebrating together](docs/screenshots/storybook-party.jpg) |
 
-[See the catch celebration](docs/screenshots/catch.jpg) · [Choose a world](docs/screenshots/worlds.jpg) · [View every screenshot](docs/screenshots)
+[Explore the scenery models](art/scenery/README.md) · [Choose a world](docs/screenshots/worlds.jpg) · [View every screenshot](docs/screenshots)
 
 ## Twenty-two worlds, twenty-two friends
 

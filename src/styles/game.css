@@ -712,7 +712,7 @@ h2 {
 }
 .encouragement {
   position: absolute;
-  top: 23%;
+  top: max(15%, 104px);
   left: 50%;
   transform: translateX(-50%);
   font-size: 26px;
@@ -1139,8 +1139,14 @@ h2 {
     font-size: 18px;
   }
   .encouragement {
-    font-size: 21px;
-    top: 22%;
+    top: 94px;
+    left: 22px;
+    max-width: 31%;
+    padding: 6px 12px;
+    font-size: clamp(16px, 2.25vw, 20px);
+    text-align: center;
+    white-space: normal;
+    transform: none;
   }
   .pause-sheet {
     display: grid;

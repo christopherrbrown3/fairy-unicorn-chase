@@ -78,8 +78,10 @@ export class Atmosphere {
         }
         void main() {
           vec3 d = normalize(skyDirection);
-          float height = smoothstep(-0.05, 0.8, d.y);
-          vec3 color = mix(horizon, zenith, pow(height, 0.65));
+          float skyFalloff = smoothstep(-.02, .46, d.y);
+          vec3 color = mix(horizon, zenith, skyFalloff);
+          // A clear blue upper sky, with a peach haze where land meets sky.
+          color *= mix(vec3(1.), vec3(.52, .81, 1.08), skyFalloff * sunStrength);
           vec3 sunDirection = normalize(vec3(-0.6, 0.45, 0.55));
           float sun = max(dot(d, sunDirection), 0.0);
           // Broad warm scattering, a halo and a soft disc around the sun.
@@ -104,9 +106,21 @@ export class Atmosphere {
             }
           }
           // A restrained ribbon of aurora belongs only to the starlight world.
-          float curtain = sin(d.x*5.0+d.z*4.0+time*0.06)*0.055+0.15;
-          float aurora = exp(-pow((d.y-curtain)*14.0,2.0));
-          color += mix(vec3(0.06,0.3,0.27),vec3(0.18,0.09,0.3),noise(d.xz*6.0)) * aurora * night;
+          if (night > .5) {
+            float a = d.x*5.0+d.z*6.0+time*.08;
+            float curtain = sin(a)*.044 + cos(a*2.3)*.017 + .139;
+            float ribbon = (d.y-curtain)*23.;
+            float aurora = exp(-ribbon*ribbon)+.4*exp(-abs(ribbon-1.4));
+            color += mix(vec3(.035,.35,.25),vec3(.25,.068,.39),noise(d.xz*6.0))*aurora*.64;
+          }
+          if (sunStrength < .2 && underwater < .5 && d.y > .015) {
+            // Pinpricks on a dome. Direction stays fixed as the camera turns.
+            vec2 coords = vec2(atan(d.z,d.x)*38.197, d.y*42.);
+            float seed = hash(floor(coords));
+            vec2 delta = fract(coords)-.18-vec2(seed,hash(floor(coords)+1.37))*.64;
+            float light = 1.-smoothstep(.01,.036+.07*seed,length(delta));
+            color += vec3(1.,.88,.59)*light*step(.54,seed)*(.71+.19*sin(seed*74.+time*1.5));
+          }
           if (underwater > 0.5) {
             // A rippled luminous canopy replaces the daylight sky underwater.
             vec2 waterUv = d.xz / max(d.y + 0.45, 0.12) * 4.0;
@@ -137,6 +151,9 @@ export class Atmosphere {
     this.material.uniforms.zenith.value
       .set(level.sky)
       .multiplyScalar(dark ? 0.65 : 0.95);
+    if (level.theme === "savannah") horizon.set("#ffdbaf");
+    if (level.theme === "forest") horizon.set("#9bd9b8");
+    if (level.theme === "night") horizon.set("#544491");
     this.material.uniforms.horizon.value.copy(horizon);
     this.material.uniforms.sunColor.value.set(dark ? "#a8bfff" : "#fff2cc");
     this.material.uniforms.sunStrength.value = dark ? 0.08 : 1;
@@ -219,14 +236,14 @@ export function terrainMaterial(
 // Meadow ground: warm sunlit and cool shaded drifts, clumps and brushed strokes.
 const groundPaint = `
         float drift = broad.r * 0.6 + broad.g * 0.4;
-        vec3 warm = diffuseColor.rgb * mix(vec3(1.0), vec3(1.07, 1.06, 0.86), terrainWarmth);
-        vec3 cool = diffuseColor.rgb * mix(vec3(1.0), vec3(0.86, 0.95, 1.03), terrainWarmth);
+        vec3 warm = diffuseColor.rgb * mix(vec3(1.0), vec3(1.18, 1.08, 0.73), terrainWarmth);
+        vec3 cool = diffuseColor.rgb * mix(vec3(1.0), vec3(0.68, 0.78, 0.97), terrainWarmth);
         diffuseColor.rgb = mix(cool, warm, smoothstep(0.28, 0.72, drift));
         float fine = 0.04;
         if (paintDetail > 0.5) {
           // Stretched, rotated coordinates read as brushed grass strokes.
           vec4 strokes = texture2D(paintNoise, vec2(ground.x * 1.3 + ground.y * 0.55, ground.y * 0.25 - ground.x * 0.17) / 12.0);
-          fine = strokes.b * 0.1 + strokes.a * 0.05;
+          fine = strokes.b * 0.13 + strokes.a * 0.06;
         }
         diffuseColor.rgb *= 0.92 + broad.a * 0.1 + fine;
         // A soft shade where the grass meets the path gives the edge some depth.
@@ -236,16 +253,67 @@ const groundPaint = `
         }`;
 
 // Paths: a worn centre, pebble flecks, an irregular painted edge and a soil lip.
+// Aligned to track UVs, so tile courses, embroidery and borders follow turns.
+// Only the selected treatment is compiled into a world's road material.
+const pathFinishes = {
+  petals: `
+    vec2 cell = floor(ground * 1.32);
+    float seed = terrainHash(cell);
+    vec2 uv = fract(ground * 1.32) - .5;
+    float angle = 25.0 * seed;
+    uv = mat2(cos(angle), -sin(angle), sin(angle), cos(angle)) * uv;
+    float petal = (1.0 - smoothstep(.092, .122, length(uv * vec2(1., 1.9))));
+    vec3 tint = mix(vec3(.95,.33,.43), vec3(1.,.89,.48), step(.84, seed));
+    diffuseColor.rgb = mix(diffuseColor.rgb, tint, petal * near * step(.71,seed)
+      * smoothstep(.47,.88,across) * .75);`,
+  stones: `
+    vec2 paver = course / vec2(1.47,.96);
+    paver.x += .5 * mod(floor(paver.y), 2.);
+    vec2 q = abs(fract(paver)-.5);
+    float joint = smoothstep(.395,.485,length(max(q - .34, 0.0)) + .34);
+    diffuseColor.rgb *= 1.0 + (.09*(terrainHash(floor(paver))-.5)-joint*.135)*detail;
+    float gilding = 1.-smoothstep(.009,.015,abs(across-.815));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.,.62,.24),gilding*detail*.55);`,
+  stars: `
+    vec2 p = vec2((across-.8)*bandHalfwidth, mod(course.y,3.6)-1.8);
+    float diamond = 1. - smoothstep(.28,.33,abs(p.x)*1.3+abs(p.y)*.68);
+    float stripe = 1. - smoothstep(.012,.021,abs(across-.898));
+    diffuseColor.rgb = mix(diffuseColor.rgb, vec3(1.,.87,.55),detail*(diamond*.73+stripe*.65));
+    diffuseColor.rgb *= 1.0 + .15 * sin(across*9.0 + broad.r*2.5);`,
+  confetti: `
+    vec2 conf = vec2(across*bandHalfwidth,course.y)*1.75;
+    vec2 uv = fract(conf)-.5;
+    float hue = terrainHash(floor(conf));
+    float dash = 1.-smoothstep(.056,.101,length(vec2(uv.x+.48*uv.y*sign(hue-.6),uv.y*.34)));
+    vec3 glaze = mix(vec3(.12,.64,.78),vec3(.98,.23,.46),step(.6,hue));
+    diffuseColor.rgb = mix(diffuseColor.rgb,glaze,dash*detail*step(.36,hue)*smoothstep(.63,.87,across)*.68);`,
+  planks: `
+    vec2 plank = course * vec2(.27, 1.65);
+    plank.x += floor(plank.y)*.382;
+    vec2 edgeDist = abs(fract(plank)-.5);
+    float seam = smoothstep(.468,.50,max(edgeDist.x,edgeDist.y));
+    diffuseColor.rgb *= 1.+detail*(.16*(terrainHash(floor(plank))-.5) - .28*seam);
+    diffuseColor.rgb *= .955 + .09*texture2D(paintNoise,plank*vec2(.1, .45)).b;`,
+  blocks: `
+    vec2 tile = floor(course*1.3);
+    diffuseColor.rgb *= 1.0+detail*(terrainHash(tile)-.5)*.23;`,
+};
+
 function roadPaint(pattern) {
   return `
         // Path octaves: 1.5, 0.75, 0.38 and 0.19 world units per cell.
         vec4 path = texture2D(paintNoise, ground / 6.0);
         float patches = path.r;
         float edge = across + (path.g - 0.5) * 0.09;
-        diffuseColor.rgb *= 0.88 + patches * 0.18;
+        diffuseColor.rgb *= 0.83 + patches * 0.12 + broad.g * .14;
+        diffuseColor.rgb *= 1.045 - .125*across*across;
+        vec2 course = vec2(terrainUv.x * bandHalfwidth * 2., terrainUv.y * bandLength);
+        float detail = 1.0 - smoothstep(21.,55.,length(vViewPosition));
+        ${pattern === "forest" ? "diffuseColor.rgb *= .81 + .29 * smoothstep(.32, .66, broad.g*.6+broad.a*.4);" : ""}
         ${pattern === "gingham" ? ginghamPaint : ""}
         if (paintDetail > 0.5) {
           diffuseColor.rgb *= 1.0 + (1.0 - smoothstep(0.0, 0.6, across)) * 0.06 * broad.b;
+          ${pathFinishes[pattern] || ""}
           edge += (path.a - 0.5) * 0.035;
           diffuseColor.rgb *= 1.0 + (texture2D(paintNoise, ground / 2.5).a - 0.5) * 0.06;
           if (near > 0.0) {
@@ -351,9 +419,19 @@ export function contactShadowMaterial() {
     transparent: true,
     depthWrite: false,
     uniforms: { opacity: { value: 0.25 } },
-    vertexShader: `varying vec2 shadowUv; void main() { shadowUv = uv; gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.0); }`,
-    fragmentShader: `varying vec2 shadowUv; uniform float opacity;
-      void main() { float r = length(shadowUv * 2.0 - 1.0); gl_FragColor = vec4(0.16,0.20,0.25, (1.0-smoothstep(0.1,1.0,r))*opacity); }
+    vertexShader: `varying vec2 shadowUv; varying float shadowFade;
+      void main() {
+        shadowUv = uv;
+        vec4 p = vec4(position, 1.0);
+        #ifdef USE_INSTANCING
+          p = instanceMatrix * p;
+        #endif
+        p = modelViewMatrix * p;
+        shadowFade = 1.0 - smoothstep(48., 125., -p.z);
+        gl_Position = projectionMatrix * p;
+      }`,
+    fragmentShader: `varying vec2 shadowUv; varying float shadowFade; uniform float opacity;
+      void main() { float r = length(shadowUv * 2.0 - 1.0); gl_FragColor = vec4(0.16,0.20,0.25, (1.0-smoothstep(0.1,1.0,r))*opacity*shadowFade); }
     `,
   });
 }

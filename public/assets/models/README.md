@@ -3,13 +3,14 @@
 ## Character cast
 
 `glender.glb`, `mia.glb`, and `unicorn.glb` are original skinned character models.
-Glender has a painted apricot coat, golden hair, enamel stars and riding tack;
-Mia has a sculpted face, blonde hair, a blue silk dress and separate translucent
-wing membranes. One white unicorn mesh supplies all eighteen mane palettes at
-runtime. All three include a Blink face shape.
+Glender has a dappled chestnut coat, golden hair, fitted riding tack and
+articulated hooves. Mia has a sculpted face, blonde hair, a blue silk dress,
+separate translucent wing membranes and a hand joint for the spray. One white
+unicorn rig supports 22 mane palettes, two adjustable hair shapes and six
+interchangeable headpieces. All three include a Blink face shape.
 
 The models contain their geometry, vertex colors and materials without external
-texture URLs. Meshopt compression keeps the combined download below 2 MB; its
+texture URLs. Meshopt compression keeps the combined download below 2 MB. The
 decoder is bundled with the game and included in the offline cache. Each asset
 contains only its own character and skeleton.
 
@@ -21,8 +22,16 @@ contains only its own character and skeleton.
 
 The rebuild uses a separate factory-startup Blender process, then the pinned
 `@gltf-transform/cli@4.3.0` compressor. It overwrites these generated GLBs and the
-generated master; preserve hand edits before rebuilding. It does not alter an
+generated master. Preserve hand edits before rebuilding. It does not alter an
 already-open Blender document. See `docs/CHARACTER_ART.md` for the full workflow.
+
+## Scenery
+
+The 35 roadside props in `scenery/storybook.glb` and 13 meshes in
+`scenery/landmarks.glb` use painted vertex colors. They furnish chase routes,
+obstacles, landmarks and celebrations. See the
+[source and rebuild guide](../../../art/scenery/README.md) for both editable
+masters. The zebra herd has a separate model pack.
 
 ## Sparkly potion
 
